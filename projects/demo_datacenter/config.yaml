@@ -1,0 +1,189 @@
+# =============================================================================
+# DEMO project: "Lakeshore Compute Campus"  (entirely fictional)
+#
+# A made-up 300 MW data center in a made-up Midwestern market. Can it be run on
+# its own wind, solar and storage instead of buying grid power?
+# Hourly weather and prices are SYNTHETIC (cleanfirm/synthetic.py, fixed seeds);
+# technology costs are generic public ranges (docs/assumptions_library.md).
+# Use it to learn the toolkit and as a template - not as evidence about a real site.
+# All monetary values in real 2026 US$.
+# =============================================================================
+name: "Demo – Lakeshore Compute Campus (fictional 300 MW data center)"
+description: >
+  Fictional 300 MW data center (IT + cooling) in a synthetic Midwestern market,
+  today supplied by the grid with on-site backup generators. Tested against
+  grid-connected and off-grid renewable portfolios at increasing 24/7 matching.
+
+# ------------------------------------------------------------------- asset
+asset:
+  type: data_center              # free label: data_center, industrial, peaker, electrolyser, campus...
+  energy_carrier: electricity    # what the asset consumes (electricity / gas / ...)
+  load:
+    type: flat                   # flat | shape | windows | csv   (see docs/config_reference.md)
+    mw: 300                      # average demand
+    diurnal_amplitude: 0.04      # +/- 4 % daily swing (cooling)
+    diurnal_peak_hour: 15
+    seasonal_amplitude: 0.05     # +/- 5 % (summer cooling)
+    seasonal_peak_month: 7
+    levels:                      # load-shape sensitivity (costs scale linearly with load size)
+      steady: {diurnal_amplitude: 0.0, seasonal_amplitude: 0.0}
+      peaky: {diurnal_amplitude: 0.15, seasonal_amplitude: 0.12}
+  firm_capacity: none            # none | peak | <MW>: accredited capacity required from the portfolio
+  backup:                        # on-site backup generators kept in every case (Tier III/IV practice)
+    fraction: 1.0                # share of peak load
+    life: 25
+
+# --------------------------------------------------------------- reference
+reference:
+  type: grid_backup              # grid | grid_backup | onsite_gas | custom
+  label: "Grid supply + backup generators"
+
+# -------------------------------------------------------------- portfolios
+portfolios:
+  P1:
+    label: "Wind + solar + battery (grid-connected)"
+    short_label: "W+S+B\ngrid-tied"
+    techs: [wind, solar, battery]
+    grid: connected              # connected | off_grid
+    export: true                 # sell surplus renewable output
+    grid_charge: false           # battery charges only from own renewables
+    matching: [0.6, 0.7, 0.8, 0.9, 0.95]
+    central: 0.8
+    color: "#2ec4b6"
+  P2:
+    label: "Wind + solar + battery + hydrogen (grid-connected)"
+    short_label: "W+S+B+H2\ngrid-tied"
+    techs: [wind, solar, battery, hydrogen]
+    grid: connected
+    matching: [0.9, 0.95, 0.99]
+    central: 0.95
+    color: "#3a86ff"
+  P3:
+    label: "Off-grid wind + solar + battery + hydrogen"
+    short_label: "Off-grid\n100% RE"
+    techs: [wind, solar, battery, hydrogen]
+    grid: off_grid
+    matching: [1.0]
+    color: "#8338ec"
+  P4:
+    label: "Off-grid renewables with gas firming"
+    short_label: "Off-grid\nRE + gas"
+    techs: [wind, solar, battery, gas]
+    grid: off_grid
+    matching: [0.8, 0.9, 0.95]
+    central: 0.9
+    color: "#fb8500"
+
+# ------------------------------------------------------------------- data
+data:
+  base_year: 1
+  robustness_years: [2, 3]
+  profiles:
+    1: data/processed/synthetic_year1.csv
+    2: data/processed/synthetic_year2.csv
+    3: data/processed/synthetic_year3.csv
+  synthetic:                     # python -m cleanfirm make-synthetic projects/demo_datacenter
+    seed: 100
+    latitude: 41.0
+    wind_cf: 0.40
+    solar_cf: 0.23
+    mean_price: 30.0
+    year_to_year:
+      2: {wind: 1.08}
+      3: {wind: 0.93, lmp: 1.05}
+
+# ---------------------------------------------------------------- finance
+finance:
+  discount_rate: 0.06            # real
+  horizon_years: 25
+  replacement_cost_fraction: 0.6
+
+# ------------------------------------------------------------------ costs
+costs:
+  base:
+    wind_capex: 1700             # $/kW incl. interconnection
+    wind_fom: 42
+    solar_capex: 1400            # $/kWac
+    solar_fom: 22
+    bat_p: 300                   # $/kW
+    bat_e: 200                   # $/kWh
+    bat_itc: 0.30
+    ely_capex: 1800
+    h2s_capex: 12.0
+    fc_capex: 1500
+    h2_itc: 0.30
+    gas_capex: 1300              # $/kW reciprocating engines / aeroderivatives for firming
+    gas_fom: 25
+    gas_vom: 7.0
+    heat_rate: 9.0               # MMBtu/MWh
+    gas_price: 4.50              # $/MMBtu
+    backup_capex: 900            # $/kW backup generators (same in every case)
+    backup_fom: 10
+    lmp_mult: 1.0                # x hourly wholesale price
+    import_adder: 25.0           # $/MWh transmission, distribution and retail adders on grid energy
+    demand_charge: 8.0           # $/kW-month on peak grid import
+    export_share: 0.85           # share of wholesale price received for exports
+  low:
+    wind_capex: 1400
+    solar_capex: 1100
+    bat_p: 200
+    bat_e: 140
+    ely_capex: 1200
+    h2s_capex: 5
+    fc_capex: 1000
+    gas_price: 3.00
+    lmp_mult: 0.8
+    import_adder: 15.0
+    demand_charge: 5.0
+  high:
+    wind_capex: 2100
+    solar_capex: 1700
+    bat_p: 350
+    bat_e: 260
+    bat_itc: 0.0
+    h2_itc: 0.0
+    ely_capex: 2500
+    h2s_capex: 25
+    fc_capex: 2500
+    gas_price: 7.00
+    lmp_mult: 1.5
+    import_adder: 35.0
+    demand_charge: 12.0
+
+accreditation:                   # used only when asset.firm_capacity is set
+  wind: 0.15
+  solar: 0.10
+  battery: 0.90
+  fuel_cell: 0.95
+  gas: 0.85
+  storage_hours: 4
+
+emissions:
+  grid_t_per_mwh: 0.40           # synthetic grid average
+  gas_t_per_mwh: 0.48            # 9.0 MMBtu/MWh x 0.0531 t/MMBtu
+  gas_t_per_mmbtu: 0.0531
+
+# --------------------------------------------------------------- analysis
+analysis:
+  cost_cases: [low, base, high]
+  levels: [steady, base, peaky]
+  robustness_step: 2             # weather-year checks at 2-hour steps (speed)
+  tornado:
+    portfolios: [P1, P4]
+    parameters:
+      - {key: lmp_mult, label: "Wholesale price level (x0.8 / x1.5)"}
+      - {key: import_adder, label: "Grid adder ($/MWh)"}
+      - {key: demand_charge, label: "Demand charge ($/kW-month)"}
+      - {key: wind_capex, label: "Wind capex"}
+      - {key: solar_capex, label: "Solar capex"}
+      - {key: bat, keys: [bat_p, bat_e], label: "Battery capex (power+energy)"}
+      - {key: bat_itc, label: "Storage ITC (30% vs 0%)"}
+      - {key: gas_price, label: "Gas price ($/MMBtu)"}
+
+charts:
+  dispatch_portfolio: P1
+  dispatch_weeks: [[7, 15], [1, 8]]
+
+outputs:
+  results: results
+  figures: figures

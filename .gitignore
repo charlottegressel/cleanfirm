@@ -1,0 +1,32 @@
+# raw third-party data and large solver outputs (kept locally only)
+**/data/raw/
+**/results/solutions/
+*.pkl
+
+# local / confidential material - never commit
+private/
+projects/*_private/
+
+# Office temporary / lock files
+~$*
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# internal change log (kept locally)
+CHANGELOG.md

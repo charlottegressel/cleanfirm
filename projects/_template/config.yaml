@@ -1,0 +1,117 @@
+# =============================================================================
+# PROJECT TEMPLATE  -  copy this folder to projects/<my_project>/ and edit.
+# Every TODO must be checked. Guide: docs/new_project.md
+# Every key explained: docs/config_reference.md
+# =============================================================================
+name: "TODO – project name"
+description: >
+  TODO – what the asset is and what question you want to answer.
+
+# ------------------------------------------------------------------- asset
+asset:
+  type: data_center              # TODO free label: data_center | industrial | peaker | electrolyser | campus ...
+  energy_carrier: electricity    # what the asset consumes today (electricity / gas / ...)
+  load:
+    # TODO choose ONE load type and delete the others
+    type: flat                   # constant demand with daily / seasonal swing
+    mw: 100
+    diurnal_amplitude: 0.04
+    diurnal_peak_hour: 15
+    seasonal_amplitude: 0.05
+    seasonal_peak_month: 7
+    # --- shape: base MW x monthly x hourly factors (factories, campuses)
+    # type: shape
+    # mw: 50
+    # monthly: [1, 1, 1, 1, 1, 1.1, 1.15, 1.15, 1, 1, 1, 1]
+    # hourly: [0.5,0.5,0.5,0.5,0.5,0.6,0.8,1,1,1,1,1,1,1,1,1,1,0.9,0.8,0.7,0.6,0.5,0.5,0.5]
+    # weekend_factor: 0.6
+    # --- windows: runs at mw only in some hours (peakers, seasonal assets)
+    # type: windows
+    # mw: 500
+    # seasons: {winter: [12, 1, 2], spring: [3, 4, 5], summer: [6, 7, 8], fall: [9, 10, 11]}
+    # windows: {summer: [[16, 21, 2.0]], winter: [[6, 9, 2.0]], spring: [[17, 21, 2.0]], fall: [[17, 21, 2.0]]}
+    # hours: {summer: 600, fall: 250, winter: 500, spring: 250}
+    # resource_weight: 1.5
+    # --- csv: any 8,760-hour profile
+    # type: csv
+    # file: data/load.csv
+    # column: mw
+    levels: {}                   # optional sensitivity, e.g. {peaky: {diurnal_amplitude: 0.15}}
+  firm_capacity: none            # none | peak | <MW>  (accredited capacity the portfolio must provide)
+  backup:                        # optional on-site backup generators kept in every case
+    fraction: 1.0
+    life: 25
+
+# --------------------------------------------------------------- reference
+reference:
+  type: grid_backup              # TODO grid | grid_backup | onsite_gas | custom
+  label: "Grid supply + backup generators"
+  # onsite_gas: reserve_margin: 0.15        custom: uses costs.custom_* and emissions.custom_t_per_mwh
+
+# -------------------------------------------------------------- portfolios
+portfolios:
+  P1:
+    label: "Wind + solar + battery (grid-connected)"
+    techs: [wind, solar, battery]          # any of wind, solar, battery, hydrogen, gas
+    grid: connected                        # connected | off_grid
+    export: true
+    grid_charge: false
+    matching: [0.6, 0.8, 0.9, 0.95]        # 24/7 hourly matching levels to test
+    central: 0.8
+    color: "#2ec4b6"
+  P2:
+    label: "Off-grid wind + solar + battery + hydrogen"
+    techs: [wind, solar, battery, hydrogen]
+    grid: off_grid
+    matching: [1.0]
+    color: "#8338ec"
+
+# ------------------------------------------------------------------- data
+data:
+  base_year: 1
+  robustness_years: []
+  profiles:
+    1: data/processed/synthetic_year1.csv
+  # TODO keep `synthetic` to start without data (python -m cleanfirm make-synthetic projects/<my_project>)
+  synthetic: {seed: 100, latitude: 40.0, wind_cf: 0.38, solar_cf: 0.22, mean_price: 35.0}
+  # ...or describe real NREL / market files and run build-profiles (docs/data_sources.md):
+  # build:
+  #   utc_offset_hours: -6
+  #   solar:  {files: {2023: data/raw/solar_2023.csv}, latitude: 40.0, longitude: -90.0, altitude: 200}
+  #   wind:   {files: {2023: data/raw/wind_2023.csv}, heights: [100, 120], hub_height: 115, losses: 0.15,
+  #            power_curve: {speeds: [0,3,4,5,6,7,8,9,10,10.5,25,25.01,40], power: [0,0,.06,.14,.26,.42,.61,.8,.95,1,1,0,0]}}
+  #   prices: {file: data/raw/prices.csv, timestamp_col: timestamp_utc, price_col: lmp, dollar_factor: 1.0}
+
+finance:
+  discount_rate: 0.06
+  horizon_years: 25
+  replacement_cost_fraction: 0.6
+
+# ------------------------------------------------------------------ costs
+# Only values that differ from the defaults (docs/assumptions_library.md) are needed.
+costs:
+  base:
+    import_adder: 25.0           # TODO $/MWh grid adders (T&D, retail) on top of wholesale price
+    demand_charge: 8.0           # TODO $/kW-month
+    export_share: 0.85
+    backup_capex: 900
+  low: {wind_capex: 1400, solar_capex: 1100, bat_p: 200, bat_e: 140, lmp_mult: 0.8, import_adder: 15.0}
+  high: {wind_capex: 2100, solar_capex: 1700, bat_p: 350, bat_e: 260, bat_itc: 0.0, lmp_mult: 1.5, import_adder: 35.0}
+
+emissions:
+  grid_t_per_mwh: 0.40           # TODO regional grid average
+  gas_t_per_mwh: 0.48
+
+analysis:
+  cost_cases: [low, base, high]
+  levels: [base]
+  tornado:
+    portfolios: [P1]
+    parameters:
+      - {key: lmp_mult, label: "Wholesale price level"}
+      - {key: wind_capex, label: "Wind capex"}
+      - {key: solar_capex, label: "Solar capex"}
+      - {key: bat, keys: [bat_p, bat_e], label: "Battery capex"}
+
+charts:
+  dispatch_portfolio: P1
